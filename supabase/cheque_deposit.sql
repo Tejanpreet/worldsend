@@ -1,0 +1,16 @@
+-- ============================================================================
+-- Cheque Deposit Storage Bucket, Policies & RPC
+-- Owner: Member 3 (Ryan Dezall — Cheque Deposit & Camera)
+-- Phase 2 Reference: Sections 3.3, 3.4 & 3.5
+--
+-- What to implement here:
+-- 1. Create private Storage bucket `cheques` (public = false).
+-- 2. Storage RLS policies on `storage.objects` for `bucket_id = 'cheques'`:
+--    - SELECT / INSERT / UPDATE allowed only when `(storage.foldername(name))[1] = auth.uid()::text`
+--      (so retries can overwrite; DELETE not allowed).
+-- 3. `deposit_cheque(deposit_id uuid, p_currency text, p_amount numeric, front_path text, back_path text)`
+--    - Validates amount between 1.00 and 2,000.00 and currency in ('CAD','USD','GBP').
+--    - Validates `deposit_id` is unused and both paths belong to `auth.uid()` and include `deposit_id`.
+--    - Inserts a `Pending` Deposit row into `transactions` with fee = 0 and a unique `WS-########` reference.
+--    - Does NOT credit `wallets` yet (`advance_transactions()` credits after 90s unless `.13`).
+-- ============================================================================
