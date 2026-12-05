@@ -1,11 +1,11 @@
-/**
- * Profile Zod Schema (`profileSchema.ts`)
- *
- * Owner: Member 1 (Foundation, Navigation, Auth, Wallet & Profile)
- * Phase 2 Reference: Section 2.4
- *
- * What to build:
- * - `profileSchema`: `full_name` 2–60 characters with custom error messages.
- */
+import { z } from "zod";
 
-export {};
+export const profileSchema = z.object({
+  full_name: z
+    .string()
+    .trim()
+    .min(2, "Enter your full name (at least 2 characters).")
+    .max(60, "Your full name must be 60 characters or fewer."),
+});
+
+export type ProfileValues = z.infer<typeof profileSchema>;

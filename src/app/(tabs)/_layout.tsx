@@ -1,26 +1,31 @@
-/**
- * Tab Bar Layout — 5 Signed-In Tabs.
- *
- * Owner: Member 1 (Foundation, Navigation, Auth, Wallet & Profile)
- * Phase 2 Reference: Sections 1.2, 1.4 & B.1/B.2
- *
- * What to build:
- * - Configure the 5 tabs: Wallet (`index`), Send (`send`), Recipients (`recipients`),
- *   History (`history`), and Profile (`profile`).
- * - Every tab must display BOTH an icon and a visible word label (Section B.2).
- * - Apply design system colours: Teal `#0F766E` for active tab, White `#FFFFFF` tab bar,
- *   Mist `#D5DEE4` top border.
- */
-
 import { Tabs } from "expo-router";
+import { Text } from "react-native";
+
+const tabIcons: Record<string, string> = {
+  index: "▣",
+  send: "➤",
+  recipients: "♙",
+  history: "◷",
+  profile: "●",
+};
 
 export default function TabsLayout() {
   return (
     <Tabs
-      screenOptions={{
+      screenOptions={({ route }) => ({
         tabBarActiveTintColor: "#0F766E",
         tabBarInactiveTintColor: "#52626D",
-      }}
+        tabBarStyle: {
+          backgroundColor: "#FFFFFF",
+          borderTopColor: "#D5DEE4",
+          minHeight: 60,
+          paddingTop: 5,
+        },
+        tabBarLabelStyle: { fontSize: 12, fontWeight: "600" },
+        tabBarIcon: ({ color, size }) => (
+          <Text style={{ color, fontSize: size }}>{tabIcons[route.name]}</Text>
+        ),
+      })}
     >
       <Tabs.Screen name="index" options={{ title: "Wallet" }} />
       <Tabs.Screen name="send" options={{ title: "Send" }} />
