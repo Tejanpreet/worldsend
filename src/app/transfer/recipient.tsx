@@ -1,3 +1,8 @@
+/**
+ 
+ * Owner: Member 2 (Send Money Flow & Local Persistence)
+ 
+ */
 import { router } from "expo-router";
 import { useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
