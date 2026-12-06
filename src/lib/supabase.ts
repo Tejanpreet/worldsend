@@ -1,14 +1,34 @@
-/**
- * Supabase Client (`supabase.ts`)
- *
- * Owner: Member 1 (Foundation, Navigation, Auth, Wallet & Profile)
- * Phase 2 Reference: Sections 1.2 & 3.1
- *
- * What to build:
- * - Initialize `createClient` using `process.env.EXPO_PUBLIC_SUPABASE_URL` and
- *   `process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY` (never use a secret/service_role key).
- * - Configure `auth.storage` with `@react-native-async-storage/async-storage` so sessions
- *   survive app relaunch (`persistSession: true`, `autoRefreshToken: true`, `detectSessionInUrl: false`).
- */
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { createClient } from "@supabase/supabase-js";
+import { AppState, Platform } from "react-native";
+import "react-native-url-polyfill/auto";
 
-export {};
+const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
+const supabasePublishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+
+export const isSupabaseConfigured = Boolean(
+  supabaseUrl && supabasePublishableKey,
+);
+
+export const supabase = createClient(
+  supabaseUrl || "https://your-project.supabase.co",
+  supabasePublishableKey || "missing-publishable-key",
+  {
+    auth: {
+      ...(Platform.OS !== "web" ? { storage: AsyncStorage } : {}),
+      autoRefreshToken: true,
+      persistSession: true,
+      detectSessionInUrl: false,
+    },
+  },
+);
+
+if (Platform.OS !== "web") {
+  AppState.addEventListener("change", (state) => {
+    if (state === "active") {
+      supabase.auth.startAutoRefresh();
+    } else {
+      supabase.auth.stopAutoRefresh();
+    }
+  });
+}

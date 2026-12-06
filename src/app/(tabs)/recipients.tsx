@@ -90,8 +90,7 @@ const RecipientsScreen = () => {
         </Pressable>
       </View>
       {/**conditional body parts inclluding errors , null recipients and if neither condition is applicable */}
-      if (error)
-      {
+      {error ? (
         <View style={styles.center}>
           <Ionicons name="alert-circle-outline" size={28} color="#B3261E" />
           <Text style={styles.errorText}>{error}</Text>
@@ -103,9 +102,7 @@ const RecipientsScreen = () => {
             <Text style={styles.outlineButtonText}>Try again</Text>
           </Pressable>
         </View>
-      }
-      else if (recipients === null)
-      {
+      ) : recipients === null ? (
         <View style={styles.center}>
           <ActivityIndicator
             size="large"
@@ -113,9 +110,7 @@ const RecipientsScreen = () => {
             accessibilityLabel="Loading recipients"
           />
         </View>
-      }
-      else
-      {
+      ) : (
         <FlatList
           data={recipients ?? []}
           keyExtractor={(item) => item.id}
@@ -150,7 +145,7 @@ const RecipientsScreen = () => {
             </View>
           }
         />
-      }
+      )}
     </SafeAreaView>
   );
 };
