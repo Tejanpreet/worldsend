@@ -81,9 +81,7 @@ const TransactionDetailScreen = () => {
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
-    {
-      /** Move Pending/Processing rows forward before reading this one. */
-    }
+    // Move Pending/Processing rows forward before reading this one.
     await supabase.rpc("advance_transactions");
 
     const { data, error } = await supabase
@@ -110,8 +108,11 @@ const TransactionDetailScreen = () => {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await load();
-    setRefreshing(false);
+    try {
+      await load();
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   if (status === "loading") {
@@ -131,7 +132,7 @@ const TransactionDetailScreen = () => {
       <View style={styles.center}>
         <Ionicons name="alert-circle-outline" size={28} color="#B3261E" />
         <Text style={styles.errorText}>
-          We couldn't load this transaction. Check your connection and try
+          We couldn&apos;t load this transaction. Check your connection and try
           again.
         </Text>
         <Pressable
@@ -151,7 +152,7 @@ const TransactionDetailScreen = () => {
   if (status === "missing" || !transaction) {
     return (
       <View style={styles.center}>
-        <Text style={styles.errorText}>This transaction wasn't found.</Text>
+        <Text style={styles.errorText}>This transaction wasn&apos;t found.</Text>
         <Pressable
           onPress={leave}
           accessibilityRole="button"
@@ -206,6 +207,7 @@ const TransactionDetailScreen = () => {
               label="Cheque photos"
               value="Front and back on file"
               hint="Private to your account"
+              last
             />
           </>
         ) : (

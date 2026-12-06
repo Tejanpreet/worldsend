@@ -211,7 +211,7 @@ const EditRecipientScreen = () => {
       <View style={styles.center}>
         <Ionicons name="alert-circle-outline" size={28} color="#B3261E" />
         <Text style={styles.errorText}>
-          We couldn't load this recipient. Check your connection and try again.
+          We couldn&apos;t load this recipient. Check your connection and try again.
         </Text>
         <Pressable
           onPress={() => {

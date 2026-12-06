@@ -1,15 +1,21 @@
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Transaction } from "../types/models";
 
 type Props = {
   transaction: Transaction;
+  onPress?: () => void;
 };
 
-export function TransactionRow({ transaction }: Props) {
+export function TransactionRow({ transaction, onPress }: Props) {
   const isIncoming = transaction.kind === "Deposit";
 
   return (
-    <View style={styles.container}>
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? "button" : undefined}
+      style={styles.container}
+    >
       <View style={styles.icon}>
         <Text style={styles.iconText}>{isIncoming ? "+" : "↗"}</Text>
       </View>
@@ -33,7 +39,7 @@ export function TransactionRow({ transaction }: Props) {
         {isIncoming ? "+" : "-"}
         {transaction.currency} {Number(transaction.amount).toFixed(2)}
       </Text>
-    </View>
+    </Pressable>
   );
 }
 

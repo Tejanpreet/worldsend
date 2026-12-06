@@ -14,7 +14,7 @@
 
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
-import { use, useCallback, useState } from "react";
+import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -33,14 +33,12 @@ const HistoryScreen = () => {
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [refreshing, setRefreshing] = useState(false);
 
-  const load = useCallback(
-    async () => {
-    {/** 1. Ask the database to move Pending/Processing rows forward
-        based on how much time has passed (simulated payout engine). */}  
-
+  const load = useCallback(async () => {
+    // 1. Ask the database to move Pending/Processing rows forward
+    // based on how much time has passed (simulated payout engine).
     await supabase.rpc("advance_transactions");
 
-    {/**2. Read the (now up-to-date) list, newest first. */} 
+    // 2. Read the (now up-to-date) list, newest first.
     const { data, error } = await supabase
       .from("transactions")
       .select("*") // can be nnarrowed later after we know  the actual database structure 
@@ -54,7 +52,7 @@ const HistoryScreen = () => {
     setStatus("ready");
   }, []);
 
-  {/** Runs every time the tab is focused, so statuses are fresh when you return. */} 
+  // Runs every time the tab is focused, so statuses are fresh when you return.
   useFocusEffect(
     useCallback(() => {
       load();
@@ -63,8 +61,11 @@ const HistoryScreen = () => {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await load();
-    setRefreshing(false);
+    try {
+      await load();
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const retry = () => {
@@ -86,7 +87,7 @@ const HistoryScreen = () => {
         <View style={styles.center}>
           <Ionicons name="alert-circle-outline" size={28} color="#B3261E" />
           <Text style={styles.errorText}>
-            We couldn't load your history. Check your connection and try again.
+            We couldn&apos;t load your history. Check your connection and try again.
           </Text>
           <Pressable onPress={retry} accessibilityRole="button" style={styles.outlineButton}>
             <Text style={styles.outlineButtonText}>Try again</Text>
