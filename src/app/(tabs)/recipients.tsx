@@ -117,7 +117,7 @@ const RecipientsScreen = () => {
       else
       {
         <FlatList
-          data={recipients}
+          data={recipients ?? []}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
           renderItem={({ item }) => (
