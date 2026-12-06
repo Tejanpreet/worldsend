@@ -112,7 +112,7 @@ const RecipientsScreen = () => {
         </View>
       ) : (
         <FlatList
-          data={recipients}
+          data={recipients ?? []}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
           renderItem={({ item }) => (
