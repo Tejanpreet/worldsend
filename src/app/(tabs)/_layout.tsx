@@ -35,7 +35,7 @@ export default function TabsLayout() {
             <Ionicons
               name={focused ? icon.active : icon.inactive}
               size={size}
-              color={color}
+              color={typeof color === "string" ? color : undefined}
             />
           );
         },

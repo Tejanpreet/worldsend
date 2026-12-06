@@ -15,9 +15,8 @@ import { FormField } from "../components/FormField";
 import { SimulatedBanner } from "../components/SimulatedBanner";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
 import {
-  signUpSchema,
-  type SignUpInput,
-  type SignUpValues,
+  signInSchema,
+  type SignInValues,
 } from "../schemas/authSchemas";
 
 export default function SignInScreen() {
@@ -26,18 +25,15 @@ export default function SignInScreen() {
     control,
     handleSubmit,
     formState: { isSubmitting },
-  } = useForm<SignUpInput, unknown, SignUpValues>({
-    resolver: zodResolver(signUpSchema),
+  } = useForm<SignInValues>({
+    resolver: zodResolver(signInSchema),
     defaultValues: {
-      full_name: "",
       email: "",
       password: "",
-      confirm_password: "",
-      home_country: "",
     },
   });
 
-  const submit = async (values: SignUpValues) => {
+  const submit = async (values: SignInValues) => {
     setServerError("");
     if (!isSupabaseConfigured) {
       setServerError("Add your Supabase URL and publishable key to .env.");
