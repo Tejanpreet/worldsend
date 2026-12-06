@@ -50,7 +50,7 @@ export type SupabaseDepositClient = {
       front_path: string;
       back_path: string;
     }
-  ) => Promise<{ data: Transaction | null; error: { message: string } | null }>;
+  ) => PromiseLike<{ data: Transaction | null; error: { message: string } | null }>;
 };
 
 export class ChequeUploadError extends Error {

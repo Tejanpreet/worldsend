@@ -43,11 +43,11 @@ const WALLET_OPTIONS: { currency: Currency; label: string; prefix: string }[] = 
 ];
 
 type SupabaseReadClient = {
-  rpc: (fn: string) => Promise<{ error: { message: string } | null }>;
+  rpc: (fn: string) => PromiseLike<{ error: { message: string } | null }>;
   from: (table: string) => {
     select: (
       columns: string
-    ) => Promise<{ data: Wallet[] | null; error: { message: string } | null }>;
+    ) => PromiseLike<{ data: Wallet[] | null; error: { message: string } | null }>;
   };
 };
 

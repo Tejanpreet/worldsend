@@ -1,6 +1,8 @@
 import { Stack } from "expo-router";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { AuthProvider, useAuth } from "../context/AuthContext";
+import { DepositProvider } from "../context/DepositContext";
+import { TransferProvider } from "../context/TransferContext";
 
 function Navigation() {
   const { session, loading } = useAuth();
@@ -75,7 +77,11 @@ function Navigation() {
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <Navigation />
+      <TransferProvider>
+        <DepositProvider>
+          <Navigation />
+        </DepositProvider>
+      </TransferProvider>
     </AuthProvider>
   );
 }
