@@ -19,6 +19,7 @@ set search_path = public
 as $$
 declare
     v_user_id uuid := auth.uid();
+
     c public.corridors;
     r public.recipients;
 
@@ -33,8 +34,8 @@ begin
     end if;
 
     if p_corridor_id is null
-        or p_recipient_id is null
-        or p_send_amount is null then
+       or p_recipient_id is null
+       or p_send_amount is null then
         raise exception 'Corridor, recipient and amount are required.';
     end if;
 
@@ -64,19 +65,23 @@ begin
         raise exception 'Unknown recipient.';
     end if;
 
-    if r.country <> c.destination_country then
+    if r.country <> c.receive_country then
         raise exception
         'That recipient lives in a different country.';
     end if;
 
-    v_fee := round(c.transfer_fee, 2);
+    v_fee := round(
+        c.flat_fee
+        + (c.percent_fee / 100 * p_send_amount),
+        2
+    );
 
     v_total := p_send_amount + v_fee;
 
     update public.wallets
        set balance = balance - v_total
      where user_id = v_user_id
-       and currency = c.source_currency
+       and currency = c.send_currency
        and balance >= v_total;
 
     if not found then
@@ -116,14 +121,14 @@ begin
     values (
         v_user_id,
         'Transfer',
-        c.source_currency,
+        c.send_currency,
         round(p_send_amount, 2),
         v_fee,
         r.id,
         r.full_name,
-        c.exchange_rate,
-        c.destination_currency,
-        round(p_send_amount * c.exchange_rate, 2),
+        c.rate,
+        c.receive_currency,
+        round(p_send_amount * c.rate, 2),
         'Pending',
         v_reference
     )
