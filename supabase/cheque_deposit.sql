@@ -100,6 +100,20 @@ begin
     raise exception 'Both cheque photo paths must belong to your folder and match this deposit ID.';
   end if;
 
+  if not exists (
+    select 1
+    from storage.objects o
+    where o.bucket_id = 'cheques'
+      and o.name = v_expected_front
+  ) or not exists (
+    select 1
+    from storage.objects o
+    where o.bucket_id = 'cheques'
+      and o.name = v_expected_back
+  ) then
+    raise exception 'Both front and back cheque photos must be uploaded before submitting.';
+  end if;
+
   -- Generate a unique WS-######## reference
   loop
     v_reference := 'WS-' || lpad((floor(random() * 100000000))::bigint::text, 8, '0');
