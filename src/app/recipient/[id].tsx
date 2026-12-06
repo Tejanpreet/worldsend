@@ -111,12 +111,13 @@ const EditRecipientForm= ({ recipient }: { recipient: Recipient }) => {
   return (
      <KeyboardAvoidingView
       style={styles.flex}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior="padding"
     >
       <ScrollView
         style={styles.screen}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
       >
         <Text style={styles.heading}>Edit recipient</Text>
 

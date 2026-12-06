@@ -130,7 +130,7 @@ export const RecipientFormFields = ({
             onChangeText={field.onChange}
             onBlur={field.onBlur}
             error={fieldState.error?.message}
-            helper="Include the country code."
+            helper="Include the country code (e.g. +63 or 63)."
           />
         )}
       />
