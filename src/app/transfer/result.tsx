@@ -2,131 +2,169 @@
  * Screen 10 — Transfer Result (`transfer/result.tsx`)
  *
  * Owner: Member 2 (Send Money Flow & Local Persistence)
- * Phase 2 Mock-up: Figure 10 — Transfer Result
- *
- * What to build:
- * - Back button and swipe-back gesture disabled (prevents re-submitting transfer).
- * - Show confirmation check, "Simulation complete — no real money moved.", Reference (e.g. WS-48271093),
- *   Status (Pending), To, Total paid, and Recipient gets.
- * - "Done" button calls `TransferContext.clearDraft()` and resets/navigates back to Wallet (`/(tabs)`).
+ * Shows the saved transaction (loaded by id), so the numbers are exactly what the server stored.
+ * Back and swipe-back are disabled in `_layout.tsx` to prevent re-submitting.
  */
-
-import { router } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import StatusBadge from "../../components/StatusBadge";
+import { useTransfer } from "../../context/TransferContext";
+import { formatMoney } from "../../lib/money";
+import { supabase } from "../../lib/supabase";
+import type { Transaction } from "../../types/models";
 
 export default function TransferResultScreen() {
-  const transfer = {
-    reference: "WS-48271093",
-    status: "Pending",
-    recipient: "John Sharma",
-    totalPaid: "104.99",
-    recipientGets: "6080.00 INR",
-  };
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { clearDraft } = useTransfer();
+  const [tx, setTx] = useState<Transaction | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    supabase
+      .from("transactions")
+      .select("*")
+      .eq("id", id)
+      .single()
+      .then(({ data, error: loadError }) => {
+        if (!active) return;
+        if (loadError || !data)
+          setError(loadError?.message ?? "We could not load the receipt.");
+        else setTx(data as Transaction);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id]);
 
   const handleDone = () => {
+    clearDraft();
     router.replace("/(tabs)");
   };
 
   return (
-    <View style={styles.container}>
+    <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.checkmark}>✅</Text>
-
-      <Text style={styles.title}>Transfer Submitted</Text>
-
+      <Text style={styles.title}>Transfer submitted</Text>
       <Text style={styles.subtitle}>
         Simulation complete — no real money moved.
       </Text>
 
-      <View style={styles.card}>
-        <Text style={styles.label}>Reference</Text>
-        <Text style={styles.value}>{transfer.reference}</Text>
+      {error ? <Text style={styles.error}>⚠ {error}</Text> : null}
+      {!tx && !error ? (
+        <ActivityIndicator size="large" color="#0F766E" />
+      ) : null}
 
-        <Text style={styles.label}>Status</Text>
-        <Text style={styles.status}>{transfer.status}</Text>
+      {tx ? (
+        <View style={styles.card}>
+          <Row label="Reference" value={tx.reference} />
+          <View style={styles.row}>
+            <Text style={styles.rowLabel}>Status</Text>
+            <StatusBadge status={tx.status} />
+          </View>
+          <Row label="To" value={tx.recipient_name ?? "Recipient"} />
+          <Row
+            label="Total paid"
+            value={formatMoney(tx.amount + tx.fee, tx.currency)}
+          />
+          <Row
+            label="They receive"
+            value={formatMoney(
+              tx.receive_amount ?? 0,
+              tx.receive_currency ?? tx.currency,
+            )}
+            bold
+          />
+        </View>
+      ) : null}
 
-        <Text style={styles.label}>To</Text>
-        <Text style={styles.value}>{transfer.recipient}</Text>
-
-        <Text style={styles.label}>Total Paid</Text>
-        <Text style={styles.value}>CAD ${transfer.totalPaid}</Text>
-
-        <Text style={styles.label}>Recipient Gets</Text>
-        <Text style={styles.value}>{transfer.recipientGets}</Text>
-      </View>
-
-      <Pressable style={styles.button} onPress={handleDone}>
+      <Pressable
+        accessibilityRole="button"
+        style={styles.button}
+        onPress={handleDone}
+      >
         <Text style={styles.buttonText}>Done</Text>
       </Pressable>
+    </ScrollView>
+  );
+}
+
+function Row({
+  label,
+  value,
+  bold,
+}: {
+  label: string;
+  value: string;
+  bold?: boolean;
+}) {
+  return (
+    <View style={styles.row}>
+      <Text style={styles.rowLabel}>{label}</Text>
+      <Text style={[styles.rowValue, bold && styles.bold]}>{value}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-    justifyContent: "center",
+    flexGrow: 1,
     padding: 20,
+    gap: 12,
     backgroundColor: "#F5F8FA",
+    alignItems: "stretch",
   },
-
-  checkmark: {
-    fontSize: 70,
-    textAlign: "center",
-    marginBottom: 16,
-  },
-
+  checkmark: { fontSize: 48, textAlign: "center", marginTop: 24 },
   title: {
-    fontSize: 24,
-    fontWeight: "700",
-    textAlign: "center",
+    fontSize: 26,
+    fontWeight: "800",
     color: "#10212B",
+    textAlign: "center",
   },
-
   subtitle: {
-    fontSize: 14,
+    fontSize: 15,
     color: "#52626D",
     textAlign: "center",
-    marginTop: 8,
-    marginBottom: 24,
+    marginBottom: 8,
   },
-
+  error: { color: "#B3261E", fontSize: 14, textAlign: "center" },
   card: {
     backgroundColor: "#FFFFFF",
-    padding: 20,
-    borderRadius: 12,
-    marginBottom: 24,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#D5DEE4",
+    padding: 16,
+    gap: 10,
   },
-
-  label: {
-    fontSize: 13,
-    color: "#52626D",
-    marginTop: 10,
-  },
-
-  value: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#10212B",
-    marginTop: 4,
-  },
-
-  status: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#FF9800",
-    marginTop: 4,
-  },
-
-  button: {
-    backgroundColor: "#0066CC",
-    paddingVertical: 14,
-    borderRadius: 10,
+  row: {
+    flexDirection: "row",
+    justifyContent: "space-between",
     alignItems: "center",
+    gap: 12,
   },
-
-  buttonText: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "700",
+  rowLabel: { color: "#52626D", fontSize: 15 },
+  rowValue: {
+    color: "#10212B",
+    fontSize: 15,
+    flexShrink: 1,
+    textAlign: "right",
   },
+  bold: { fontWeight: "800" },
+  button: {
+    minHeight: 52,
+    borderRadius: 12,
+    backgroundColor: "#0F766E",
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 8,
+  },
+  buttonText: { color: "#FFFFFF", fontSize: 16, fontWeight: "700" },
 });

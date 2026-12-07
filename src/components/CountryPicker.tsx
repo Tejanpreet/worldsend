@@ -4,9 +4,10 @@
  * Owner: Member 2 (Send Money Flow & Local Persistence)
  * Phase 2 Mock-ups: Figures 5 & 6 — Send
  *
- * What to build:
- * - Country/currency selector used on `send.tsx` (and reusable for `sign-up.tsx` / `recipient` if desired).
+ * Chip selector for a country + currency. Used for "From" and "To" on the Send screen.
  */
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import type { ReceiveCountry, SendCountry } from "../types/models";
 
 import { useState } from "react";
 import {

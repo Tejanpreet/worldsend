@@ -4,6 +4,7 @@ import { Controller, useForm } from "react-hook-form";
 import {
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -112,7 +113,12 @@ export default function ProfileScreen() {
     .toUpperCase();
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <KeyboardAvoidingView style={styles.page} behavior="padding">
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+      >
       <Text style={styles.title}>Profile</Text>
 
       <View style={styles.avatar}>
@@ -174,11 +180,13 @@ export default function ProfileScreen() {
       </Pressable>
 
       <SimulatedBanner text="All balances in WorldSend are simulated." />
-    </ScrollView>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: "#F5F8FA" },
   content: { flexGrow: 1, padding: 22, backgroundColor: "#F5F8FA" },
   title: {
     color: "#10212B",

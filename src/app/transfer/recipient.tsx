@@ -1,7 +1,8 @@
 /**
- 
+ * Screen 8 — Choose Recipient (`transfer/recipient.tsx`)
+ *
  * Owner: Member 2 (Send Money Flow & Local Persistence)
- 
+ * Step 2 of 3: shows only recipients who live in the country chosen on the Send screen.
  */
 
 import { router } from "expo-router";
@@ -174,8 +175,12 @@ export default function ChooseRecipientScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
+  container: { flex: 1, padding: 20, backgroundColor: "#F5F8FA" },
+  center: {
     flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
     padding: 20,
     backgroundColor: "#F5F8FA",
   },
@@ -186,8 +191,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#F5F8FA",
   },
   title: {
-    fontSize: 24,
-    fontWeight: "700",
+    fontSize: 22,
+    fontWeight: "800",
     color: "#10212B",
     marginBottom: 10,
   },
@@ -205,7 +210,6 @@ const styles = StyleSheet.create({
     padding: 18,
     borderRadius: 12,
     marginBottom: 12,
-    elevation: 2,
   },
   name: {
     fontSize: 17,

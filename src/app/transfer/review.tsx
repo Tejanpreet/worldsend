@@ -2,16 +2,8 @@
  * Screen 9 — Review Transfer (`transfer/review.tsx`)
  *
  * Owner: Member 2 (Send Money Flow & Local Persistence)
- * Phase 2 Mock-up: Figure 9 — Review Transfer
- *
- * What to build:
- * - Step 3 of 3 in the transfer flow (no tab bar).
- * - Show "SIMULATION — no real money will move" banner, recipient summary, send amount, fee,
- *   total you pay, sample rate, recipient gets, and "Balance after".
- * - Track local `submitting` and `submitError` states to prevent double-taps.
- * - On "Send Money (simulated)", call Supabase RPC `send_transfer(corridor_id, recipient_id, send_amount)`.
- * - On success, save `worldsend:last-countries` to AsyncStorage and navigate to `/transfer/result`
- *   using the returned transaction row's figures and reference.
+ * Step 3 of 3. "Send Money (simulated)" calls the Supabase RPC `send_transfer`,
+ * which checks everything again on the server and takes amount + fee from the wallet.
  */
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -48,6 +40,7 @@ export default function ReviewTransferScreen() {
   const [loadingDetails, setLoadingDetails] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const sending = useRef(false); // blocks a second tap before React re-renders
 
   const loadDetails = useCallback(async () => {
     if (authLoading) return;
@@ -318,13 +311,17 @@ export default function ReviewTransferScreen() {
       {submitError ? <Text style={styles.error}>{submitError}</Text> : null}
 
       <Pressable
+        accessibilityRole="button"
         disabled={submitting}
         style={[styles.button, submitting && styles.buttonDisabled]}
         onPress={handleSend}
+        style={[styles.button, submitting && styles.buttonDisabled]}
       >
-        <Text style={styles.buttonText}>
-          {submitting ? "Submitting..." : "Send Money (Simulated)"}
-        </Text>
+        {submitting ? (
+          <ActivityIndicator color="#FFFFFF" />
+        ) : (
+          <Text style={styles.buttonText}>Send Money (simulated)</Text>
+        )}
       </Pressable>
 
       <Pressable
@@ -356,8 +353,13 @@ function SummaryRow({
 }
 
 const styles = StyleSheet.create({
-  container: {
+  container: { flex: 1, backgroundColor: "#F5F8FA" },
+  center: {
     flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
+    padding: 20,
     backgroundColor: "#F5F8FA",
   },
   content: {
@@ -387,14 +389,17 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 24,
-    fontWeight: "700",
+    fontWeight: "800",
     color: "#10212B",
-    marginBottom: 20,
+    marginVertical: 12,
   },
   card: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#D5DEE4",
     padding: 16,
+    gap: 8,
     marginBottom: 16,
   },
   sectionTitle: {
@@ -440,9 +445,9 @@ const styles = StyleSheet.create({
     marginVertical: 8,
   },
   button: {
-    backgroundColor: "#0066CC",
-    paddingVertical: 15,
-    borderRadius: 10,
+    minHeight: 52,
+    borderRadius: 12,
+    backgroundColor: "#0F766E",
     alignItems: "center",
     marginTop: 8,
   },
@@ -467,4 +472,6 @@ const styles = StyleSheet.create({
     color: "#C62828",
     marginBottom: 12,
   },
+  buttonDisabled: { backgroundColor: "#9DB8B5" },
+  buttonText: { color: "#FFFFFF", fontSize: 16, fontWeight: "700" },
 });

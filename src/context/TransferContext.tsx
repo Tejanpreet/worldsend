@@ -13,11 +13,8 @@
 
 import React, { createContext, ReactNode, useContext, useState } from "react";
 
-export type TransferDraft = {
-  corridor: string | null;
-  sendAmount: number | null;
-  recipientId: string | null;
-};
+import type { TransferDraft } from "../types/models";
+export type { TransferDraft };
 
 type TransferContextType = {
   draft: TransferDraft;

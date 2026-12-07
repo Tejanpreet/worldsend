@@ -38,7 +38,7 @@ export const recipientSchema = z.object({
     .string()
     .trim()
     .refine(
-      (v) => /^\+[1-9]\d{7,13}$/.test(stripSpaces(v)),
+      (v) => /^\+?[1-9]\d{7,13}$/.test(stripSpaces(v)),
       "Enter the full number with country code, like +63 917 555 0142."
     ),
   payout_account: z
@@ -54,10 +54,13 @@ export type RecipientForm = z.infer<typeof recipientSchema>;
 
 /** Shared by Add and Edit: the exact values sent to Supabase. */
 export const  toRecipientRow = (values: RecipientForm) =>  {
+  const normalizedPhone = values.phone.trim().replace(/\s+/g, " ");
   return {
     full_name: values.full_name.trim(),
     country: values.country,
-    phone: values.phone.trim().replace(/\s+/g, " "),
+    phone: normalizedPhone.startsWith("+")
+      ? normalizedPhone
+      : `+${normalizedPhone}`,
     payout_account: stripSpaces(values.payout_account),
   };
 }

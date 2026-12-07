@@ -1,16 +1,10 @@
 /**
  * Screen 4 — Send (`(tabs)/send.tsx`)
+/**
+ * Screen 4 — Send (`(tabs)/send.tsx`)
  *
  * Owner: Member 2 (Send Money Flow & Local Persistence)
  * Phase 2 Mock-ups: Figures 5 & 6 — Send (valid amount + amount above balance)
- *
- * What to build:
- * - Call `advance_transactions()` and reload wallet balances + `corridors` on focus.
- * - Read `worldsend:last-countries` from AsyncStorage on open (default to user's `home_country` → `"PH"` if empty).
- * - Country pickers (`CountryPicker.tsx`) for From (`CA`/`US`/`GB`) and To (`PH`/`NG`/`IN`/`KE`/`MX`).
- * - Live quote computed via `quote.ts` (rate, fee, total you pay, recipient gets) + "Sample rate, for illustration only".
- * - Validate amount with `amountSchema.ts` (5.00–5,000.00, ≤ 2 decimals, `amount + fee <= balance`).
- * - Disable "Continue" while invalid; save corridor + sendAmount to `TransferContext` and push `/transfer/recipient`.
  */
 
 import { router } from "expo-router";
@@ -18,6 +12,10 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useRef, useState } from "react";
+import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,

@@ -73,11 +73,12 @@ export default function SignUpScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.page}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior="padding"
     >
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
       >
         <Text style={styles.title}>Create your account</Text>
         <Text style={styles.subtitle}>Set up WorldSend with your email.</Text>
