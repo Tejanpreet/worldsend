@@ -1,147 +1,309 @@
 /**
  * Screen 4 — Send (`(tabs)/send.tsx`)
-/**
- * Screen 4 — Send (`(tabs)/send.tsx`)
  *
  * Owner: Member 2 (Send Money Flow & Local Persistence)
  * Phase 2 Mock-ups: Figures 5 & 6 — Send (valid amount + amount above balance)
  */
 
-import { router, useFocusEffect } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import { router } from "expo-router";
+import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
-import {
-  CountryPicker,
-  RECEIVE_OPTIONS,
-  SEND_OPTIONS,
+
+import CountryPicker, {
+  type CountryOption,
 } from "../../components/CountryPicker";
-import { FormField } from "../../components/FormField";
-import { SimulatedBanner } from "../../components/SimulatedBanner";
+import { useAuth } from "../../context/AuthContext";
 import { useTransfer } from "../../context/TransferContext";
-import { loadLastCountries } from "../../lib/lastCountries";
-import { formatMoney, formatRate, parseAmount } from "../../lib/money";
-import { quote } from "../../lib/quote";
-import { isSupabaseConfigured, supabase } from "../../lib/supabase";
+import { quote, type Corridor } from "../../lib/quote";
+import { supabase } from "../../lib/supabase";
 import { buildAmountSchema } from "../../schemas/amountSchema";
-import type {
-  Corridor,
-  ReceiveCountry,
-  SendCountry,
-  Wallet,
-} from "../../types/models";
+
+type CorridorRow = Corridor & {
+  id: string;
+  send_country: string;
+  send_currency: string;
+  receive_country: string;
+  receive_currency: string;
+};
+
+type WalletRow = {
+  balance: number;
+  currency: string;
+};
+
+const SEND_COUNTRIES: CountryOption[] = [
+  { code: "CA", name: "Canada", flag: "🇨🇦" },
+  { code: "US", name: "United States", flag: "🇺🇸" },
+  { code: "GB", name: "United Kingdom", flag: "🇬🇧" },
+];
+
+const RECEIVE_COUNTRIES: CountryOption[] = [
+  { code: "PH", name: "Philippines", flag: "🇵🇭" },
+  { code: "NG", name: "Nigeria", flag: "🇳🇬" },
+  { code: "IN", name: "India", flag: "🇮🇳" },
+  { code: "KE", name: "Kenya", flag: "🇰🇪" },
+  { code: "MX", name: "Mexico", flag: "🇲🇽" },
+];
+
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  CAD: "$",
+  USD: "$",
+  GBP: "£",
+  PHP: "₱",
+  NGN: "₦",
+  INR: "₹",
+  KES: "KSh ",
+  MXN: "$",
+};
+
+function currencySymbol(currency: string) {
+  return CURRENCY_SYMBOLS[currency] ?? `${currency} `;
+}
+
+function formatMoney(value: number, currency: string) {
+  return `${currencySymbol(currency)}${value.toFixed(2)}`;
+}
 
 export default function SendScreen() {
+  const { session, loading: authLoading } = useAuth();
   const { setDraft } = useTransfer();
+
+  const [corridors, setCorridors] = useState<CorridorRow[]>([]);
+  const [wallets, setWallets] = useState<WalletRow[]>([]);
+
+  const [sendCountry, setSendCountry] = useState<string | null>(null);
+  const [receiveCountry, setReceiveCountry] = useState<string | null>(null);
+  const [amount, setAmount] = useState("");
+
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
-  const [wallets, setWallets] = useState<Wallet[]>([]);
-  const [corridors, setCorridors] = useState<Corridor[]>([]);
-  const [from, setFrom] = useState<SendCountry>("CA");
-  const [to, setTo] = useState<ReceiveCountry>("PH");
-  const [amountText, setAmountText] = useState("");
-  const countriesReady = useRef(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    if (!isSupabaseConfigured) {
-      setLoadError("Add your Supabase URL and publishable key to .env.");
+  useEffect(() => {
+    let active = true;
+
+    async function loadTransferOptions() {
+      if (authLoading) return;
+
+      if (!session?.user?.id) {
+        if (active) {
+          setError("Please sign in to send a transfer.");
+          setLoading(false);
+        }
+        return;
+      }
+
+      setLoading(true);
+      setError(null);
+
+      const [corridorResult, walletResult] = await Promise.all([
+        supabase.from("corridors").select("*"),
+        supabase
+          .from("wallets")
+          .select("balance,currency")
+          .eq("user_id", session.user.id),
+      ]);
+
+      if (!active) return;
+
+      if (corridorResult.error) {
+        setError(corridorResult.error.message);
+        setLoading(false);
+        return;
+      }
+
+      if (walletResult.error) {
+        setError(walletResult.error.message);
+        setLoading(false);
+        return;
+      }
+
+      const loadedCorridors = (corridorResult.data ?? []) as CorridorRow[];
+
+      const loadedWallets = (walletResult.data ?? []) as WalletRow[];
+
+      if (loadedCorridors.length === 0) {
+        setError("No transfer corridors are currently available.");
+        setLoading(false);
+        return;
+      }
+
+      if (loadedWallets.length === 0) {
+        setError("You do not have a wallet available for transfers.");
+        setLoading(false);
+        return;
+      }
+
+      const availableSendCountries = SEND_COUNTRIES.filter((country) =>
+        loadedCorridors.some(
+          (corridor) =>
+            corridor.send_country === country.code &&
+            loadedWallets.some(
+              (wallet) => wallet.currency === corridor.send_currency,
+            ),
+        ),
+      );
+
+      if (availableSendCountries.length === 0) {
+        setError("No available sending country matches your wallet currency.");
+        setLoading(false);
+        return;
+      }
+
+      setCorridors(loadedCorridors);
+      setWallets(loadedWallets);
+
+      setSendCountry((current) =>
+        current &&
+        availableSendCountries.some((country) => country.code === current)
+          ? current
+          : availableSendCountries[0].code,
+      );
+
       setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setLoadError("");
-
-    await supabase.rpc("advance_transactions");
-
-    const [walletResult, corridorResult, profileResult] = await Promise.all([
-      supabase.from("wallets").select("currency, balance").order("currency"),
-      supabase.from("corridors").select("*"),
-      supabase.from("profiles").select("home_country").maybeSingle(),
-    ]);
-
-    const failure = walletResult.error ?? corridorResult.error;
-    if (failure) {
-      setLoadError(failure.message);
-      setLoading(false);
-      return;
     }
 
-    setWallets(walletResult.data as Wallet[]);
-    setCorridors(corridorResult.data as Corridor[]);
+    loadTransferOptions();
 
-    // First open: last-used countries, else the user's home country -> Philippines.
-    if (!countriesReady.current) {
-      const last = await loadLastCountries();
-      const home = profileResult.data?.home_country as SendCountry | undefined;
-      setFrom(last?.from ?? home ?? "CA");
-      setTo(last?.to ?? "PH");
-      countriesReady.current = true;
+    return () => {
+      active = false;
+    };
+  }, [session?.user?.id, authLoading]);
+
+  const availableSendCountries = useMemo(() => {
+    return SEND_COUNTRIES.filter((country) =>
+      corridors.some(
+        (corridor) =>
+          corridor.send_country === country.code &&
+          wallets.some((wallet) => wallet.currency === corridor.send_currency),
+      ),
+    );
+  }, [corridors, wallets]);
+
+  const selectedWallet = useMemo(() => {
+    if (!sendCountry) return null;
+
+    const matchingCorridor = corridors.find(
+      (corridor) => corridor.send_country === sendCountry,
+    );
+
+    if (!matchingCorridor) return null;
+
+    return (
+      wallets.find(
+        (wallet) => wallet.currency === matchingCorridor.send_currency,
+      ) ?? null
+    );
+  }, [sendCountry, corridors, wallets]);
+
+  const availableReceiveCountries = useMemo(() => {
+    if (!sendCountry || !selectedWallet) return [];
+
+    return RECEIVE_COUNTRIES.filter((country) =>
+      corridors.some(
+        (corridor) =>
+          corridor.send_country === sendCountry &&
+          corridor.send_currency === selectedWallet.currency &&
+          corridor.receive_country === country.code,
+      ),
+    );
+  }, [sendCountry, selectedWallet, corridors]);
+
+  const selectedCorridor = useMemo(() => {
+    if (!sendCountry || !receiveCountry || !selectedWallet) return null;
+
+    return (
+      corridors.find(
+        (corridor) =>
+          corridor.send_country === sendCountry &&
+          corridor.send_currency === selectedWallet.currency &&
+          corridor.receive_country === receiveCountry,
+      ) ?? null
+    );
+  }, [sendCountry, receiveCountry, selectedWallet, corridors]);
+
+  const parsedAmount = Number(amount);
+
+  const calculatedQuote = useMemo(() => {
+    if (
+      !selectedCorridor ||
+      !amount.trim() ||
+      !Number.isFinite(parsedAmount) ||
+      parsedAmount <= 0
+    ) {
+      return null;
     }
-    setLoading(false);
-  }, []);
 
-  useFocusEffect(
-    useCallback(() => {
-      load();
-    }, [load]),
-  );
+    return quote(selectedCorridor, parsedAmount);
+  }, [selectedCorridor, amount, parsedAmount]);
 
-  const corridor =
-    corridors.find(
-      (c) => c.send_country === from && c.receive_country === to,
-    ) ?? null;
-  const balance =
-    wallets.find((w) => w.currency === corridor?.send_currency)?.balance ?? 0;
-
-  // Quote and validation are recomputed on every render, so they can never disagree.
-  const amount = parseAmount(amountText);
-  const q = corridor && amount !== null ? quote(corridor, amount) : null;
-
-  let amountError = "";
-  let valid = false;
-  if (amountText.trim() !== "" && corridor) {
-    if (amount === null) {
-      amountError = "Enter an amount like 250.00 (up to 2 decimals).";
-    } else {
-      const result = buildAmountSchema(
-        balance,
-        quote(corridor, amount).fee,
-        corridor.send_currency,
-      ).safeParse({ amount });
-      if (result.success) valid = true;
-      else amountError = result.error.issues[0]?.message ?? "Check the amount.";
-    }
+  function handleSendCountryChange(countryCode: string) {
+    setSendCountry(countryCode);
+    setReceiveCountry(null);
+    setAmount("");
   }
 
-  const handleContinue = () => {
-    if (!corridor || amount === null || !valid) return;
-    setDraft({ corridor, sendAmount: amount, recipientId: null });
-    router.push("/transfer/recipient");
-  };
+  function handleContinue() {
+    if (!selectedCorridor || !selectedWallet) {
+      Alert.alert(
+        "Choose a transfer route",
+        "Please select a valid sending and receiving country.",
+      );
+      return;
+    }
 
-  if (loading && corridors.length === 0) {
+    const validation = buildAmountSchema(
+      Number(selectedWallet.balance),
+      calculatedQuote?.fee ?? 0,
+    ).safeParse({ amount: parsedAmount });
+
+    if (!validation.success) {
+      const message =
+        validation.error.issues[0]?.message ??
+        "Please enter a valid transfer amount.";
+
+      Alert.alert("Check transfer amount", message);
+      return;
+    }
+
+    setDraft({
+      corridor: selectedCorridor.id,
+      sendAmount: parsedAmount,
+      recipientId: null,
+    });
+
+    router.push("/transfer/recipient");
+  }
+
+  if (authLoading || loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#0F766E" />
-        <Text style={styles.muted}>Loading…</Text>
+        <ActivityIndicator size="large" color="#087E6B" />
+        <Text style={styles.loadingText}>Loading transfer options...</Text>
       </View>
     );
   }
 
-  if (loadError) {
+  if (error) {
     return (
       <View style={styles.center}>
-        <Text style={styles.error}>⚠ {loadError}</Text>
-        <Pressable style={styles.button} onPress={load}>
-          <Text style={styles.buttonText}>Try again</Text>
+        <Text style={styles.errorTitle}>Unable to load transfers</Text>
+        <Text style={styles.errorText}>{error}</Text>
+        <Pressable
+          style={styles.retryButton}
+          onPress={() => router.replace("/(tabs)/send")}
+        >
+          <Text style={styles.retryText}>Try again</Text>
         </Pressable>
       </View>
     );
@@ -149,147 +311,359 @@ export default function SendScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={styles.page}
-      behavior="padding"
+      style={styles.screen}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
+        showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.title}>Send money</Text>
-        <SimulatedBanner text="SIMULATION — no real money will move." />
+        <Text style={styles.heading}>Send money</Text>
+        <Text style={styles.subtitle}>
+          Choose where your money is coming from and where it is going.
+        </Text>
 
-        <CountryPicker
-          label="From"
-          value={from}
-          options={SEND_OPTIONS}
-          onChange={setFrom}
-        />
-        <CountryPicker
-          label="To"
-          value={to}
-          options={RECEIVE_OPTIONS}
-          onChange={setTo}
-        />
-
-        {corridor ? (
-          <>
-            <Text style={styles.balance}>
-              Available: {formatMoney(balance, corridor.send_currency)}
+        <View style={styles.balanceCard}>
+          <Text style={styles.balanceLabel}>Available balance</Text>
+          {selectedWallet ? (
+            <Text style={styles.balanceAmount}>
+              {formatMoney(
+                Number(selectedWallet.balance),
+                selectedWallet.currency,
+              )}
             </Text>
-            <FormField
-              label={`Amount (${corridor.send_currency})`}
-              value={amountText}
-              onChangeText={setAmountText}
-              keyboardType="decimal-pad"
-              placeholder="0.00"
-              error={amountError}
-            />
+          ) : (
+            <Text style={styles.balanceAmount}>Select a sending country</Text>
+          )}
+        </View>
 
-            <View style={styles.card}>
-              <Row label="Rate" value={formatRate(corridor)} />
-              <Row
-                label="Fee"
-                value={q ? formatMoney(q.fee, corridor.send_currency) : "—"}
+        <View style={styles.section}>
+          <CountryPicker
+            label="Sending from"
+            value={sendCountry}
+            countries={availableSendCountries}
+            onChange={handleSendCountryChange}
+            placeholder="Choose sending country"
+          />
+
+          <CountryPicker
+            label="Sending to"
+            value={receiveCountry}
+            countries={availableReceiveCountries}
+            onChange={(countryCode) => {
+              setReceiveCountry(countryCode);
+              setAmount("");
+            }}
+            placeholder="Choose receiving country"
+            disabled={!sendCountry || availableReceiveCountries.length === 0}
+          />
+
+          {sendCountry && availableReceiveCountries.length === 0 && (
+            <Text style={styles.helperText}>
+              No destinations are currently available for this sending country
+              and wallet.
+            </Text>
+          )}
+        </View>
+
+        {selectedCorridor && selectedWallet && (
+          <View style={styles.section}>
+            <Text style={styles.inputLabel}>Amount to send</Text>
+
+            <View style={styles.amountInputContainer}>
+              <Text style={styles.currencyPrefix}>
+                {currencySymbol(selectedCorridor.send_currency)}
+              </Text>
+              <TextInput
+                value={amount}
+                onChangeText={setAmount}
+                placeholder="0.00"
+                placeholderTextColor="#98A2B3"
+                keyboardType="decimal-pad"
+                style={styles.amountInput}
+                accessibilityLabel="Amount to send"
               />
-              <Row
-                label="You pay"
-                value={
-                  q ? formatMoney(q.totalPay, corridor.send_currency) : "—"
-                }
-              />
-              <Row
-                label="They receive"
-                value={
-                  q
-                    ? formatMoney(q.receiveAmount, corridor.receive_currency)
-                    : "—"
-                }
-                bold
-              />
-              <Text style={styles.note}>
-                Sample rate, for illustration only · as of {corridor.rate_as_of}
+              <Text style={styles.currencyCode}>
+                {selectedCorridor.send_currency}
               </Text>
             </View>
-          </>
-        ) : (
-          <Text style={styles.error}>We do not support that route yet.</Text>
+
+            <Text style={styles.helperText}>
+              Available:{" "}
+              {formatMoney(
+                Number(selectedWallet.balance),
+                selectedWallet.currency,
+              )}
+            </Text>
+
+            {calculatedQuote && (
+              <View style={styles.quoteCard}>
+                <View style={styles.quoteRow}>
+                  <Text style={styles.quoteLabel}>Exchange rate</Text>
+                  <Text style={styles.quoteValue}>
+                    1 {selectedCorridor.send_currency} ={" "}
+                    {Number(selectedCorridor.rate).toFixed(4)}{" "}
+                    {selectedCorridor.receive_currency}
+                  </Text>
+                </View>
+
+                <View style={styles.quoteRow}>
+                  <Text style={styles.quoteLabel}>Transfer fee</Text>
+                  <Text style={styles.quoteValue}>
+                    {formatMoney(
+                      calculatedQuote.fee,
+                      selectedCorridor.send_currency,
+                    )}
+                  </Text>
+                </View>
+
+                <View style={styles.quoteDivider} />
+
+                <View style={styles.quoteRow}>
+                  <Text style={styles.totalLabel}>Total deducted</Text>
+                  <Text style={styles.totalValue}>
+                    {formatMoney(
+                      calculatedQuote.totalPay,
+                      selectedCorridor.send_currency,
+                    )}
+                  </Text>
+                </View>
+
+                <View style={styles.receiveBox}>
+                  <Text style={styles.receiveLabel}>Recipient receives</Text>
+                  <Text style={styles.receiveAmount}>
+                    {formatMoney(
+                      calculatedQuote.receiveAmount,
+                      selectedCorridor.receive_currency,
+                    )}
+                  </Text>
+                </View>
+              </View>
+            )}
+          </View>
         )}
 
         <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !valid }}
-          disabled={!valid}
           onPress={handleContinue}
-          style={[styles.button, !valid && styles.buttonDisabled]}
+          disabled={!selectedCorridor || !amount.trim()}
+          style={({ pressed }) => [
+            styles.continueButton,
+            (!selectedCorridor || !amount.trim()) &&
+              styles.continueButtonDisabled,
+            pressed && styles.buttonPressed,
+          ]}
         >
-          <Text style={styles.buttonText}>Continue</Text>
+          <Text style={styles.continueText}>Continue</Text>
         </Pressable>
+
+        <Text style={styles.footerNote}>
+          Your transfer will be reviewed before you confirm it.
+        </Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
-function Row({
-  label,
-  value,
-  bold,
-}: {
-  label: string;
-  value: string;
-  bold?: boolean;
-}) {
-  return (
-    <View style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={[styles.rowValue, bold && styles.bold]}>{value}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: "#F5F8FA" },
-  content: { padding: 20, paddingBottom: 40 },
+  screen: {
+    flex: 1,
+    backgroundColor: "#F8FAFC",
+  },
+  content: {
+    padding: 22,
+    paddingBottom: 40,
+  },
   center: {
     flex: 1,
-    alignItems: "center",
     justifyContent: "center",
-    gap: 12,
-    padding: 20,
-    backgroundColor: "#F5F8FA",
+    alignItems: "center",
+    backgroundColor: "#F8FAFC",
+    padding: 24,
   },
-  title: { fontSize: 26, fontWeight: "800", color: "#10212B", marginBottom: 4 },
-  muted: { color: "#52626D", fontSize: 15 },
-  balance: { color: "#52626D", fontSize: 14, marginBottom: 8 },
-  card: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "#D5DEE4",
-    padding: 16,
-    gap: 8,
-    marginBottom: 20,
+  loadingText: {
+    marginTop: 12,
+    color: "#667085",
+    fontSize: 14,
   },
-  row: { flexDirection: "row", justifyContent: "space-between", gap: 12 },
-  rowLabel: { color: "#52626D", fontSize: 15 },
-  rowValue: {
-    color: "#10212B",
+  heading: {
+    color: "#101828",
+    fontSize: 28,
+    fontWeight: "800",
+    marginTop: 8,
+  },
+  subtitle: {
+    color: "#667085",
     fontSize: 15,
-    flexShrink: 1,
-    textAlign: "right",
+    lineHeight: 22,
+    marginTop: 8,
+    marginBottom: 22,
   },
-  bold: { fontWeight: "800" },
-  note: { color: "#52626D", fontSize: 12, marginTop: 4 },
-  error: { color: "#B3261E", fontSize: 14, marginBottom: 12 },
-  button: {
-    minHeight: 52,
+  balanceCard: {
+    backgroundColor: "#064E3B",
+    padding: 20,
+    borderRadius: 16,
+    marginBottom: 24,
+  },
+  balanceLabel: {
+    color: "#D1FAE5",
+    fontSize: 13,
+    fontWeight: "500",
+  },
+  balanceAmount: {
+    color: "#FFFFFF",
+    fontSize: 25,
+    fontWeight: "800",
+    marginTop: 8,
+  },
+  section: {
+    marginBottom: 22,
+  },
+  inputLabel: {
+    color: "#344054",
+    fontSize: 14,
+    fontWeight: "600",
+    marginBottom: 8,
+  },
+  amountInputContainer: {
+    minHeight: 58,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#D0D5DD",
     borderRadius: 12,
-    backgroundColor: "#0F766E",
+    paddingHorizontal: 14,
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 16,
   },
-  buttonDisabled: { backgroundColor: "#9DB8B5" },
-  buttonText: { color: "#FFFFFF", fontSize: 16, fontWeight: "700" },
+  currencyPrefix: {
+    color: "#344054",
+    fontSize: 18,
+    fontWeight: "600",
+  },
+  amountInput: {
+    flex: 1,
+    color: "#101828",
+    fontSize: 20,
+    paddingHorizontal: 8,
+    minWidth: 0,
+  },
+  currencyCode: {
+    color: "#667085",
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  helperText: {
+    color: "#667085",
+    fontSize: 12,
+    marginTop: 7,
+    lineHeight: 18,
+  },
+  quoteCard: {
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#EAECF0",
+    borderRadius: 14,
+    padding: 16,
+    marginTop: 18,
+  },
+  quoteRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    marginVertical: 7,
+    gap: 12,
+  },
+  quoteLabel: {
+    color: "#667085",
+    fontSize: 13,
+    flex: 1,
+  },
+  quoteValue: {
+    color: "#344054",
+    fontSize: 13,
+    fontWeight: "600",
+    textAlign: "right",
+    flex: 1,
+  },
+  quoteDivider: {
+    height: 1,
+    backgroundColor: "#EAECF0",
+    marginVertical: 10,
+  },
+  totalLabel: {
+    color: "#101828",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  totalValue: {
+    color: "#101828",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  receiveBox: {
+    backgroundColor: "#ECFDF3",
+    borderRadius: 10,
+    padding: 14,
+    marginTop: 14,
+  },
+  receiveLabel: {
+    color: "#027A48",
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  receiveAmount: {
+    color: "#05603A",
+    fontSize: 24,
+    fontWeight: "800",
+    marginTop: 5,
+  },
+  continueButton: {
+    minHeight: 54,
+    borderRadius: 12,
+    backgroundColor: "#087E6B",
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 8,
+  },
+  continueButtonDisabled: {
+    backgroundColor: "#98A2B3",
+  },
+  buttonPressed: {
+    opacity: 0.85,
+  },
+  continueText: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "700",
+  },
+  footerNote: {
+    color: "#98A2B3",
+    fontSize: 12,
+    textAlign: "center",
+    marginTop: 14,
+  },
+  errorTitle: {
+    color: "#101828",
+    fontSize: 19,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  errorText: {
+    color: "#667085",
+    fontSize: 14,
+    textAlign: "center",
+    marginTop: 8,
+    lineHeight: 21,
+  },
+  retryButton: {
+    backgroundColor: "#087E6B",
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 10,
+    marginTop: 18,
+  },
+  retryText: {
+    color: "#FFFFFF",
+    fontWeight: "700",
+  },
 });
